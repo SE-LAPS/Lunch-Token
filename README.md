@@ -1,4 +1,4 @@
-# 📋 Project Summary - Lunch Token App (Android Fixed)
+# 📋 Project Summary - Lunch Token App
 
 ## 🎯 Project Overview
 
