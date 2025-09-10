@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "713004553920",
+    "project_id": "lunch-token-app",
+    "storage_bucket": "lunch-token-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:713004553920:android:7cddb44667ed5e28d2ff25",
+        "android_client_info": {
+          "package_name": "com.example.lunch_token_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWED6PrRwfRe-LLRPHD4JBFdwE4AWDIYI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
