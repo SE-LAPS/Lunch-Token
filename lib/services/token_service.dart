@@ -28,6 +28,7 @@ class TokenService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Try to load with ordering first
       QuerySnapshot snapshot = await _firestore
           .collection('tokens')
           .where('userId', isEqualTo: userId)
@@ -41,7 +42,29 @@ class TokenService extends ChangeNotifier {
       // Update expired tokens
       await _updateExpiredTokens();
     } catch (e) {
-      print('Error loading tokens: $e');
+      print('Error loading tokens with ordering: $e');
+      
+      // Fallback: try loading without ordering if index is missing
+      try {
+        QuerySnapshot snapshot = await _firestore
+            .collection('tokens')
+            .where('userId', isEqualTo: userId)
+            .get();
+
+        _tokens = snapshot.docs
+            .map((doc) => TokenModel.fromMap(doc.data() as Map<String, dynamic>))
+            .toList();
+
+        // Sort locally by purchase date (descending)
+        _tokens.sort((a, b) => b.purchaseDate.compareTo(a.purchaseDate));
+
+        // Update expired tokens
+        await _updateExpiredTokens();
+      } catch (e2) {
+        print('Error loading tokens without ordering: $e2');
+        // If there's still an error, initialize with empty list
+        _tokens = [];
+      }
     }
 
     _isLoading = false;
