@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../utils/constants.dart';
+import 'token_history_screen.dart';
+import 'usage_statistics_screen.dart';
+import 'settings_screen.dart';
+import 'help_support_screen.dart';
+import 'about_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -81,7 +86,11 @@ class ProfileScreen extends StatelessWidget {
                   title: 'Token History',
                   subtitle: 'View all your token transactions',
                   onTap: () {
-                    // Navigate to token history
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const TokenHistoryScreen(),
+                      ),
+                    );
                   },
                 ),
                 
@@ -90,7 +99,11 @@ class ProfileScreen extends StatelessWidget {
                   title: 'Usage Statistics',
                   subtitle: 'View your token usage patterns',
                   onTap: () {
-                    // Navigate to statistics
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const UsageStatisticsScreen(),
+                      ),
+                    );
                   },
                 ),
                 
@@ -99,7 +112,11 @@ class ProfileScreen extends StatelessWidget {
                   title: 'Settings',
                   subtitle: 'App preferences and notifications',
                   onTap: () {
-                    // Navigate to settings
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SettingsScreen(),
+                      ),
+                    );
                   },
                 ),
                 
@@ -108,7 +125,11 @@ class ProfileScreen extends StatelessWidget {
                   title: 'Help & Support',
                   subtitle: 'FAQs and contact support',
                   onTap: () {
-                    // Navigate to help
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const HelpSupportScreen(),
+                      ),
+                    );
                   },
                 ),
                 
@@ -117,7 +138,11 @@ class ProfileScreen extends StatelessWidget {
                   title: 'About',
                   subtitle: 'App version and information',
                   onTap: () {
-                    // Show about dialog
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AboutScreen(),
+                      ),
+                    );
                   },
                 ),
                 
