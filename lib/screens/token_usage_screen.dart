@@ -249,6 +249,9 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
   }
 
   Widget _buildDailyBreakdown(TokenService tokenService) {
+    // Get dates when user actually obtained tokens
+    final tokenDates = _getTokenActivityDates(tokenService);
+    
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -274,11 +277,45 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          ...List.generate(7, (index) {
-            final date = DateTime.now().subtract(Duration(days: 6 - index));
-            final usage = _getDayUsage(tokenService, date);
-            final isToday = DateFormat('yyyy-MM-dd').format(date) == 
-                           DateFormat('yyyy-MM-dd').format(DateTime.now());
+          // Show message if no token activity
+          if (tokenDates.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceVariant.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.textSecondary.withOpacity(0.2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    color: AppColors.textSecondary.withOpacity(0.7),
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'No token activity yet. Purchase your first token to see daily breakdown.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary.withOpacity(0.8),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            // Show actual token activity days
+            ...tokenDates.map((dateData) {
+              final date = dateData['date'] as DateTime;
+              final purchasedCount = dateData['purchased'] as int;
+              final usedCount = dateData['used'] as int;
+              final isToday = DateFormat('yyyy-MM-dd').format(date) == 
+                             DateFormat('yyyy-MM-dd').format(DateTime.now());
             
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -315,25 +352,64 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _getUsageColor(usage).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '$usage tokens',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _getUsageColor(usage),
-                      ),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (purchasedCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          margin: const EdgeInsets.only(bottom: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.success.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '+$purchasedCount purchased',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ),
+                      if (usedCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.warning.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$usedCount used',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.warning,
+                            ),
+                          ),
+                        ),
+                      if (purchasedCount == 0 && usedCount == 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.textSecondary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'No activity',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textSecondary.withOpacity(0.7),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
             );
-          }),
+          }).toList(),
         ],
       ),
     );
@@ -510,6 +586,64 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
     if (percentage < 50) return AppColors.secondary;
     if (percentage < 80) return AppColors.primary;
     return AppColors.error;
+  }
+
+  /// Get dates when user actually had token activity (purchased or used tokens)
+  List<Map<String, dynamic>> _getTokenActivityDates(TokenService tokenService) {
+    final Map<String, Map<String, int>> activityByDate = {};
+    
+    // Group tokens by purchase date
+    for (final token in tokenService.tokens) {
+      final purchaseDate = DateTime(
+        token.purchaseDate.year,
+        token.purchaseDate.month,
+        token.purchaseDate.day,
+      );
+      final dateKey = DateFormat('yyyy-MM-dd').format(purchaseDate);
+      
+      if (!activityByDate.containsKey(dateKey)) {
+        activityByDate[dateKey] = {'purchased': 0, 'used': 0};
+      }
+      
+      // Count purchased tokens
+      activityByDate[dateKey]!['purchased'] = 
+          (activityByDate[dateKey]!['purchased'] ?? 0) + 1;
+      
+      // Count used tokens (if used on different day than purchased)
+      if (token.usedAt != null) {
+        final usedDate = DateTime(
+          token.usedAt!.year,
+          token.usedAt!.month,
+          token.usedAt!.day,
+        );
+        final usedDateKey = DateFormat('yyyy-MM-dd').format(usedDate);
+        
+        if (!activityByDate.containsKey(usedDateKey)) {
+          activityByDate[usedDateKey] = {'purchased': 0, 'used': 0};
+        }
+        
+        activityByDate[usedDateKey]!['used'] = 
+            (activityByDate[usedDateKey]!['used'] ?? 0) + 1;
+      }
+    }
+    
+    // Convert to list and sort by date (most recent first)
+    final List<Map<String, dynamic>> result = [];
+    final sortedKeys = activityByDate.keys.toList()
+      ..sort((a, b) => b.compareTo(a)); // Recent first
+    
+    for (final dateKey in sortedKeys) {
+      final date = DateFormat('yyyy-MM-dd').parse(dateKey);
+      final activity = activityByDate[dateKey]!;
+      
+      result.add({
+        'date': date,
+        'purchased': activity['purchased'] ?? 0,
+        'used': activity['used'] ?? 0,
+      });
+    }
+    
+    return result;
   }
 }
 
