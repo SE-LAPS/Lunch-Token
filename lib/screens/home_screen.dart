@@ -348,6 +348,15 @@ class HomeContent extends StatelessWidget {
                     'Select the number of tokens to purchase:',
                     style: TextStyle(fontSize: 16),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Maximum 2 tokens per purchase',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textSecondary.withOpacity(0.8),
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
                   const SizedBox(height: 20),
                   
                   // Token quantity selector
@@ -389,7 +398,7 @@ class HomeContent extends StatelessWidget {
                           ],
                         ),
                         IconButton(
-                          onPressed: selectedTokens < 5 ? () {
+                          onPressed: selectedTokens < 2 ? () {
                             setState(() {
                               selectedTokens++;
                             });
