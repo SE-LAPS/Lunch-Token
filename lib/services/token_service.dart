@@ -3,10 +3,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 import '../models/token_model.dart';
 import '../utils/constants.dart';
+import 'ai_analytics_service.dart';
 
 class TokenService extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final Uuid _uuid = const Uuid();
+  final AIAnalyticsService _aiAnalytics = AIAnalyticsService();
   
   List<TokenModel> _tokens = [];
   bool _isLoading = false;
@@ -96,6 +98,20 @@ class TokenService extends ChangeNotifier {
         throw Exception('Daily token limit reached');
       }
 
+      // Get current month's tokens for discount calculation
+      final currentMonth = DateTime(today.year, today.month, 1);
+      final currentMonthTokens = await _getCurrentMonthTokens();
+      
+      // Calculate pricing with AI-powered discounts
+      final basePrice = 5.0;
+      final shouldApplyDiscount = _aiAnalytics.shouldApplyEarlyBirdDiscount(userId, currentMonthTokens);
+      final discountAmount = shouldApplyDiscount ? _aiAnalytics.calculateEarlyBirdDiscount(basePrice) : 0.0;
+      final discountReason = shouldApplyDiscount ? 'Early Bird Discount - First 20 buyers this month' : '';
+      
+      // Get monthly sequence
+      final monthlySequence = _aiAnalytics.getMonthlySequence(currentMonthTokens);
+      final purchaseMonth = '${today.year}-${today.month.toString().padLeft(2, '0')}';
+
       final tokenId = _uuid.v4();
       final tokenNumber = 'T-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
       
@@ -106,6 +122,19 @@ class TokenService extends ChangeNotifier {
         purchaseDate: DateTime.now(),
         validUntil: DateTime.now().add(Duration(hours: TokenLimits.tokenValidityHours)),
         status: TokenStatus.active,
+        price: basePrice,
+        discountAmount: discountAmount,
+        discountReason: discountReason,
+        monthlySequence: monthlySequence,
+        purchaseMonth: purchaseMonth,
+        analyticsData: {
+          'deviceType': 'mobile', // Could be detected from platform
+          'purchaseMethod': 'app',
+          'hasEarlyBirdDiscount': shouldApplyDiscount,
+          'originalPrice': basePrice,
+          'finalPrice': basePrice - discountAmount,
+          'purchaseTime': DateTime.now().toIso8601String(),
+        },
       );
 
       await _firestore.collection('tokens').doc(tokenId).set(newToken.toMap());
@@ -120,6 +149,61 @@ class TokenService extends ChangeNotifier {
     }
   }
 
+  /// Get current month's tokens for discount analysis
+  Future<List<TokenModel>> _getCurrentMonthTokens() async {
+    try {
+      final now = DateTime.now();
+      final currentMonth = DateTime(now.year, now.month, 1);
+      final nextMonth = DateTime(now.year, now.month + 1, 1);
+      
+      QuerySnapshot snapshot = await _firestore
+          .collection('tokens')
+          .where('purchaseDate', isGreaterThanOrEqualTo: currentMonth.toIso8601String())
+          .where('purchaseDate', isLessThan: nextMonth.toIso8601String())
+          .orderBy('purchaseDate')
+          .get();
+
+      return snapshot.docs
+          .map((doc) => TokenModel.fromMap(doc.data() as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      print('Error loading current month tokens: $e');
+      return [];
+    }
+  }
+
+  /// Get monthly statistics
+  Future<Map<String, dynamic>> getMonthlyStatistics() async {
+    try {
+      final now = DateTime.now();
+      final currentMonth = DateTime(now.year, now.month, 1);
+      final previousMonth = DateTime(currentMonth.year, currentMonth.month - 1, 1);
+      
+      // Load all tokens for analytics
+      final allTokensSnapshot = await _firestore.collection('tokens').get();
+      final allTokens = allTokensSnapshot.docs
+          .map((doc) => TokenModel.fromMap(doc.data() as Map<String, dynamic>))
+          .toList();
+      
+      // Calculate analytics
+      final monthlyComparison = _aiAnalytics.calculateMonthlyComparison(allTokens);
+      final discountAnalytics = _aiAnalytics.calculateDiscountAnalytics(allTokens);
+      
+      return {
+        'monthlyComparison': monthlyComparison,
+        'discountAnalytics': discountAnalytics,
+        'currentMonthTokens': allTokens.where((t) => 
+            t.purchaseDate.isAfter(currentMonth)).length,
+        'previousMonthTokens': allTokens.where((t) => 
+            t.purchaseDate.isAfter(previousMonth) && 
+            t.purchaseDate.isBefore(currentMonth)).length,
+      };
+    } catch (e) {
+      print('Error calculating monthly statistics: $e');
+      return {};
+    }
+  }
+
   Future<bool> useToken(String tokenId) async {
     try {
       await _firestore.collection('tokens').doc(tokenId).update({
@@ -127,17 +211,31 @@ class TokenService extends ChangeNotifier {
         'usedAt': DateTime.now().toIso8601String(),
       });
 
+      // Update local list
       final tokenIndex = _tokens.indexWhere((token) => token.id == tokenId);
       if (tokenIndex != -1) {
-        _tokens[tokenIndex] = TokenModel(
-          id: _tokens[tokenIndex].id,
-          userId: _tokens[tokenIndex].userId,
-          tokenNumber: _tokens[tokenIndex].tokenNumber,
-          purchaseDate: _tokens[tokenIndex].purchaseDate,
-          validUntil: _tokens[tokenIndex].validUntil,
+        // Create new token with updated status (since TokenModel is immutable)
+        final oldToken = _tokens[tokenIndex];
+        final updatedToken = TokenModel(
+          id: oldToken.id,
+          userId: oldToken.userId,
+          tokenNumber: oldToken.tokenNumber,
+          purchaseDate: oldToken.purchaseDate,
+          validUntil: oldToken.validUntil,
           status: TokenStatus.used,
           usedAt: DateTime.now(),
+          price: oldToken.price,
+          discountAmount: oldToken.discountAmount,
+          discountReason: oldToken.discountReason,
+          monthlySequence: oldToken.monthlySequence,
+          purchaseMonth: oldToken.purchaseMonth,
+          analyticsData: {
+            ...oldToken.analyticsData,
+            'usedAt': DateTime.now().toIso8601String(),
+          },
         );
+        
+        _tokens[tokenIndex] = updatedToken;
         notifyListeners();
       }
 
