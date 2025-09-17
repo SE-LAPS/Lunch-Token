@@ -9,6 +9,12 @@ class TokenModel {
   final DateTime validUntil;
   final TokenStatus status;
   final DateTime? usedAt;
+  final double price;
+  final double discountAmount;
+  final String discountReason;
+  final int monthlySequence;
+  final String purchaseMonth;
+  final Map<String, dynamic> analyticsData;
 
   TokenModel({
     required this.id,
@@ -18,6 +24,12 @@ class TokenModel {
     required this.validUntil,
     required this.status,
     this.usedAt,
+    this.price = 5.0,
+    this.discountAmount = 0.0,
+    this.discountReason = '',
+    this.monthlySequence = 0,
+    required this.purchaseMonth,
+    this.analyticsData = const {},
   });
 
   factory TokenModel.fromMap(Map<String, dynamic> map) {
@@ -49,6 +61,12 @@ class TokenModel {
         orElse: () => TokenStatus.active,
       ),
       usedAt: parseOptionalDateTime(map['usedAt']),
+      price: (map['price'] as num?)?.toDouble() ?? 5.0,
+      discountAmount: (map['discountAmount'] as num?)?.toDouble() ?? 0.0,
+      discountReason: map['discountReason'] ?? '',
+      monthlySequence: map['monthlySequence'] ?? 0,
+      purchaseMonth: map['purchaseMonth'] ?? '',
+      analyticsData: Map<String, dynamic>.from(map['analyticsData'] ?? {}),
     );
   }
 
@@ -61,9 +79,18 @@ class TokenModel {
       'validUntil': validUntil.toIso8601String(),
       'status': status.toString().split('.').last,
       'usedAt': usedAt?.toIso8601String(),
+      'price': price,
+      'discountAmount': discountAmount,
+      'discountReason': discountReason,
+      'monthlySequence': monthlySequence,
+      'purchaseMonth': purchaseMonth,
+      'analyticsData': analyticsData,
     };
   }
 
   bool get isActive => status == TokenStatus.active && DateTime.now().isBefore(validUntil);
   bool get isExpired => DateTime.now().isAfter(validUntil);
+  bool get hasDiscount => discountAmount > 0;
+  double get finalPrice => price - discountAmount;
+  bool get isEarlyBirdDiscount => discountReason.contains('Early Bird');
 }
