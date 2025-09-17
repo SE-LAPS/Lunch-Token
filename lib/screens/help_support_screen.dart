@@ -494,7 +494,7 @@ final List<String> _faqCategories = [
 final List<FAQ> _allFAQs = [
   FAQ(
     question: 'How do I purchase tokens?',
-    answer: 'You can purchase tokens from the home screen by tapping the "Buy Token" button. You\'re limited to 2 tokens per day.',
+    answer: 'You can purchase tokens from the home screen by tapping the "Buy Token" button. You can select up to 2 tokens per purchase.',
     category: 'Tokens',
   ),
   FAQ(
